@@ -1,0 +1,28 @@
+# car_racing - Python dependencies.  Python 3.10 or newer (developed on 3.11.3).
+#
+#   pip install -r car_racing/requirements.txt        (from the repo root)
+#
+# The lower bounds follow stable-baselines3 2.x's own requirements. The code has
+# only been run with the "tested" versions noted on the right.
+
+gymnasium>=0.29.1          # tested 1.2.2 (stable-baselines3 2.7 accepts gymnasium < 1.3)
+stable-baselines3>=2.3.0   # tested 2.7.0 (also installs pandas, matplotlib, cloudpickle)
+torch>=2.3                 # tested 2.6.0; see the CUDA note below
+numpy>=1.24                # tested 2.2.6
+pygame>=2.1.3              # tested 2.6.1 (renderer, manual driving, watching)
+pyyaml>=6.0                # tested 6.0.3 (config.yaml)
+tensorboard>=2.10          # tested 2.21.0 (training logs)
+
+# torch and CUDA: on Windows the PyPI torch wheel is CPU-only. That is fine,
+# because the CPU is the recommended device for this project (training.device: cpu).
+# If you want a CUDA build to compare, install torch from the PyTorch index first,
+# picking the CUDA version that matches your driver, e.g.
+#   pip install torch --index-url https://download.pytorch.org/whl/cu124
+
+# ---------------------------------------------------------------------------
+# Optional
+# ---------------------------------------------------------------------------
+# matplotlib>=3.5          # scripts/plot_track.py backend; falls back to pygame without it.
+#                          #   stable-baselines3 already installs it.
+# imageio>=2.9             # viz/watch.py --record writes an .mp4; without these two it
+# imageio-ffmpeg>=0.4      #   writes a folder of PNG frames instead

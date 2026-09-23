@@ -1,0 +1,216 @@
+# =============================================================================
+# car_racing - master configuration
+#
+# Every value here can be overridden on the command line, e.g.
+#   python -m car_racing.training.train --bhp 600 --drag_coefficient 0.30
+#   python -m car_racing.viz.watch --friction_coefficient 0.8 --lift_coefficient 0.0
+# Nested keys are addressed by their leaf name (unique across this file) or by
+# dotted path (--car.bhp 600). See car_racing/config.py.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# CAR - physical parameters. These are the main tuning knobs of the project.
+# -----------------------------------------------------------------------------
+car:
+  # Total mass including driver and fuel, in kg.
+  #   Realistic range: 700 (F1) .. 1000 (lightweight sports) .. 1600 (road saloon)
+  mass: 1150.0
+
+  # Engine power at the crank, in brake horsepower. Converted to watts
+  # internally (1 bhp = 745.699872 W) and used as F_engine = P * eta / v.
+  #   Realistic range: 100 (city car) .. 300 (hot hatch) .. 700 (supercar) .. 1000 (F1)
+  bhp: 400.0
+
+  # Hard cap on engine-generated longitudinal acceleration, in m/s^2. At low
+  # speed P/v explodes, so engine force is capped at mass * max_acceleration.
+  # This stands in for the torque/traction limit off the line.
+  #   Realistic range: 4 (economy) .. 9 (sports) .. 13 (race, slicks + aero)
+  max_acceleration: 10.0
+
+  # Aerodynamic drag coefficient Cd (dimensionless).
+  #   F_drag = 0.5 * Cd * frontal_area * air_density * v^2
+  #   Realistic range: 0.25-0.45 road cars; 0.70-1.10 open-wheel race cars
+  #   (a high Cd is the price paid for high downforce).
+  drag_coefficient: 0.34
+
+  # Aerodynamic lift coefficient Cl (dimensionless). NEGATIVE = downforce.
+  #   N = mass * g - 0.5 * Cl * frontal_area * air_density * v^2
+  #   Realistic range: +0.10 (lifting road car) .. 0.0 (neutral)
+  #                    .. -0.30 (winged road car) .. -3.0 (F1)
+  lift_coefficient: -0.60
+
+  # Tyre-road friction coefficient mu. Sets the friction circle radius:
+  #   F_traction_max = mu * N, shared between longitudinal and lateral demand.
+  #   Realistic range: 0.5 (wet) .. 0.7-0.9 (street) .. 1.0-1.2 (performance)
+  #                    .. 1.5-1.8 (slicks)
+  friction_coefficient: 1.10
+
+  # Reference frontal area in m^2 (multiplies both drag and lift).
+  #   Realistic range: 1.5 (F1 body) .. 1.9 (coupe) .. 2.2 (saloon)
+  frontal_area: 1.90
+
+  # Air density in kg/m^3 (1.225 = ISA sea level, 15 degC).
+  air_density: 1.225
+
+  # Wheelbase in m, front to rear axle. Drives the kinematic yaw rate
+  #   omega = v * tan(steer) / wheelbase
+  #   Realistic range: 2.2 .. 3.0
+  wheelbase: 2.60
+
+  # Maximum road-wheel steering angle in degrees at full lock.
+  #   Realistic range: 15 (race) .. 35 (road car)
+  max_steer_angle_deg: 28.0
+
+  # Maximum slew rate of the steering, deg/s. Rate-limits the action so the
+  # agent cannot teleport the wheel between extremes within one tick.
+  steer_rate_deg_s: 360.0
+
+  # Brake capability as the deceleration in m/s^2 the brakes could produce
+  # given infinite grip. The friction circle caps the real value, so in a
+  # straight line anything above ~mu*g only matters as a "weak brakes" knob -
+  # but with grip_allocation: proportional it also sets how hard braking
+  # competes with cornering for grip while the wheel is turned.
+  max_brake_decel: 22.0
+
+  # Rolling resistance coefficient (force = c_rr * N, always opposing motion).
+  #   Realistic range: 0.010 (low rolling resistance) .. 0.020 (sticky tyres)
+  rolling_resistance: 0.014
+
+  # Driveline efficiency from crank to contact patch (0-1).
+  drivetrain_efficiency: 0.90
+
+  # Absolute speed clamp in m/s - a numerical safety net (110 m/s = 396 km/h).
+  max_speed: 110.0
+
+  # Yaw-rate first-order lag in seconds: how quickly the body takes up the yaw
+  # rate the steering asks for. Larger = lazier, more understeery feel.
+  yaw_time_constant: 0.12
+
+# -----------------------------------------------------------------------------
+# SIM - integration settings
+# -----------------------------------------------------------------------------
+sim:
+  dt: 0.0166666667        # control timestep in s (60 Hz)
+  substeps: 2             # physics substeps per control step
+  integrator: rk4         # rk4 | euler (semi-implicit Euler)
+
+  # How the friction circle shares grip between cornering and accel/braking:
+  #   proportional     - the combined demand is scaled back onto the circle, so
+  #                      throttle or brake mid-corner steals cornering force and
+  #                      the car runs wide (power understeer). Most realistic.
+  #   lateral_priority - cornering is served first; at the limit the throttle
+  #                      and brakes just stop working (steering even slightly
+  #                      past the limit at speed leaves no braking at all).
+  grip_allocation: proportional
+
+# -----------------------------------------------------------------------------
+# TRACK
+# -----------------------------------------------------------------------------
+track:
+  name: oval              # file stem in car_racing/tracks/ (oval | chicane | grand_prix)
+  resample_spacing: 2.0   # centreline resample step in m - sets progress resolution
+
+# -----------------------------------------------------------------------------
+# ENVIRONMENT - observation, reward, termination
+# -----------------------------------------------------------------------------
+env:
+  n_lidar: 11                    # forward-looking raycasts
+  lidar_fov_deg: 180.0           # total spread of the fan, centred on heading
+  lidar_max_range: 200.0         # m - also the normalisation constant. Must exceed the
+                                 #   braking distance from top speed or the agent cannot
+                                 #   see a corner until it is too late to brake for it
+  max_episode_steps: 9000        # agent decisions; 9000 x frame_skip 2 / 60 Hz = 300 s,
+                                 #   enough for an out-lap + 3 laps of grand_prix
+  laps_to_finish: 3              # timed laps; the episode ends successfully after this many
+  # Repeat each action this many physics steps. 2 = the agent decides at 30 Hz,
+  # which is plenty for driving, halves the decisions per lap and (with gamma
+  # below) gives the agent an ~11 s planning horizon - longer than any braking
+  # zone. At frame_skip 1 / gamma 0.995 the horizon was 3.3 s, short enough that
+  # "never brake and crash later" out-scored braking in measured branch tests.
+  frame_skip: 2
+  action_smoothing: 0.0          # 0 = raw actions, 0.7 = heavy low-pass on actions
+  random_start: true             # randomise spawn point along the centreline on reset
+  stuck_time: 3.0                # s - parking guard window...
+  stuck_min_progress: 5.0        # m - ...the car must gain this much centreline
+                                 #   progress in every window or the episode ends
+  start_speed_range: [3.0, 15.0] # m/s, sampled on reset (a rolling start gives an
+                                 #   untrained policy something to learn from)
+
+  reward:
+    progress: 1.0                # per metre of centreline progress
+    centre_penalty: 0.002        # per metre of |lateral offset| per physics step. Keep it
+                                 #   small: at 0.02 it cancelled ~86% of the gain from
+                                 #   driving a racing line (measured), so the agent was
+                                 #   paid to hug the centreline instead of going faster
+    off_track_penalty: 25.0      # one-off penalty on leaving the track
+    time_penalty: 0.02           # per step, discourages dawdling
+    lap_bonus: 10.0              # base bonus per completed timed lap (start line to start line)
+    lap_time_bonus_scale: 50.0   # extra bonus = scale * (reference_lap_time / lap_time)
+                                 #   Keep the total modest (~70 on the oval): a lap bonus
+                                 #   worth a whole lap of progress reward (the old 120/400)
+                                 #   carried 99% of the return variance and drowned out the
+                                 #   dense signal the agent actually learns from.
+    reference_lap_time: 40.0     # s - the lap time scoring 1.0x on the scale above
+    reverse_penalty: 2.0         # per metre of negative progress
+    speed_reward: 0.0            # optional per-(m/s) shaping, usually left at 0
+    terminate_off_track: true
+
+# -----------------------------------------------------------------------------
+# TRAINING - PPO hyperparameters
+# -----------------------------------------------------------------------------
+training:
+  total_timesteps: 3000000
+  n_envs: 8                 # SubprocVecEnv workers
+  seed: 0
+  # cpu | cuda | auto. PPO with a small MlpPolicy is dominated by env stepping and
+  # many tiny matmuls, so the CPU usually beats the GPU here (SB3 itself warns about
+  # this). Try --device cuda and compare the time/fps TensorBoard curve if curious.
+  device: cpu
+  policy: MlpPolicy
+  net_arch: [256, 256]
+  n_steps: 2048             # per env
+  batch_size: 4096
+  n_epochs: 10
+  gamma: 0.997              # per decision; with frame_skip 2 the horizon is ~11 s
+  gae_lambda: 0.95
+  clip_range: 0.2
+  ent_coef: 0.002
+  vf_coef: 0.5
+  learning_rate: 0.0003
+  max_grad_norm: 0.5
+  use_sde: false
+  normalize: true           # VecNormalize on observations and rewards
+  checkpoint_freq: 100000   # steps (summed across envs)
+  eval_freq: 250000         # steps (summed across envs). Evaluation runs single-env full
+  n_eval_episodes: 3        #   races, so frequent evals can cost more time than training
+  tensorboard_log: car_racing/training/tb
+  save_dir: car_racing/training/models
+  run_name: ppo_racer
+
+  # Domain randomisation. When enabled, every env reset samples the listed
+  # physics parameters uniformly from [low, high]. Train with this on for a
+  # setup-agnostic driver, off to specialise on the exact config above.
+  domain_randomization:
+    enabled: false
+    params:
+      mass: [900.0, 1400.0]
+      bhp: [200.0, 700.0]
+      max_acceleration: [7.0, 13.0]
+      drag_coefficient: [0.25, 0.45]
+      lift_coefficient: [-1.2, 0.05]
+      friction_coefficient: [0.75, 1.40]
+    randomize_track: false   # also sample a random track from tracks/ each reset
+
+# -----------------------------------------------------------------------------
+# RENDERING
+# -----------------------------------------------------------------------------
+render:
+  width: 1280
+  height: 760
+  panel_width: 330        # stats sidebar width in px
+  fps: 60
+  scale: auto             # px per metre, or "auto" to fit the track
+  follow_car: false       # true = chase camera, false = whole track in view
+  show_lidar: true
+  show_racing_line: true
+  trail_length: 260       # breadcrumb points behind the car
