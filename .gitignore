@@ -1,0 +1,13 @@
+# OS / editor files
+.claude/
+.DS_Store
+Thumbs.db
+
+# Python
+__pycache__/
+*.pyc
+# training artifacts (models and TB logs are large / regenerable)
+training/models/
+training/tb/
+**/*.zip
+**/vecnormalize*.pkl
