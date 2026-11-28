@@ -64,12 +64,15 @@ Contents:
 
 ## 2. Setup
 
-Requires Python 3.10+ (developed on 3.11.3, Windows 11). Run every command from
-the **repository root**, the folder that *contains* `car_racing/`, because the
-modules import each other as the `car_racing` package.
+Requires Python 3.10+ (developed on 3.11.3, Windows 11). The modules import each
+other as the `car_racing` package, so this repository must be checked out into a
+folder named `car_racing` (with an underscore, not the repository name
+`car-racing-rl`). Run every command from the **parent** of that folder. This
+README calls that parent folder the "repository root".
 
 ```powershell
-cd "D:\path\to\repo"                 # the folder containing car_racing/ (quote paths with spaces)
+mkdir car_racing_project; cd car_racing_project
+git clone https://github.com/joenet567/car-racing-rl car_racing   # the target folder name matters
 python -m venv .venv
 .venv\Scripts\Activate.ps1           # Linux/macOS: source .venv/bin/activate
 pip install -r car_racing/requirements.txt
@@ -90,7 +93,8 @@ pip install -r car_racing/requirements.txt
 
 ## 3. Quick start
 
-All from the repo root, in this order.
+All from the repo root (the parent of the `car_racing/` folder, see
+[Setup](#2-setup)), in this order.
 
 **1. Drive it yourself.** This is the physics sanity check, and it needs no RL at all.
 
@@ -969,8 +973,10 @@ as a module (`python -m car_racing....`).
 ## 14. Troubleshooting
 
 **`ModuleNotFoundError: No module named 'car_racing'`.** You ran a module as a
-file (`python car_racing/training/train.py`) or from the wrong directory. `cd`
-to the repo root (the folder containing `car_racing/`) and use
+file (`python car_racing/training/train.py`), ran from the wrong directory, or
+cloned into a folder with another name (it must be `car_racing`, see
+[Setup](#2-setup)). `cd` to the repo root (the folder containing `car_racing/`)
+and use
 `python -m car_racing.training.train`. Only the two scripts in `scripts/` can
 be run by path.
 
