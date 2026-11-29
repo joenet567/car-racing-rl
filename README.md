@@ -1041,3 +1041,7 @@ starts on the line from a 3–15 m/s rolling start, so lap 1 includes the
 acceleration. Compare best laps, or lap 2 onwards. After a random spawn
 (training, `watch`) the out-lap brings the car to the line at speed, so the
 first timed lap is already a flying one.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
